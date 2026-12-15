@@ -2,16 +2,30 @@ name: MoonIncidence verification
 on: [push, pull_request]
 permissions:
   contents: read
-env:
-  MOONBIT_INSTALL_VERSION: "0.10.22+124d61d05"
 jobs:
   targets:
-    name: target-${{ matrix.target }}
+    name: ${{ matrix.toolchain.name }}-${{ matrix.target }}
     runs-on: ubuntu-24.04
+    env:
+      MOONBIT_INSTALL_VERSION: ${{ matrix.toolchain.install_version }}
+      EXPECTED_MOON_VERSION: ${{ matrix.toolchain.moon_version }}
+      EXPECTED_MOONC_VERSION: ${{ matrix.toolchain.moonc_version }}
+      EXPECTED_MOONRUN_VERSION: ${{ matrix.toolchain.moonrun_version }}
     strategy:
       fail-fast: false
       matrix:
         target: [wasm-gc, wasm, js, native]
+        toolchain:
+          - name: moonbit-1.0-rc2
+            install_version: "1.0.0-rc2+ca74ebe6d"
+            moon_version: "0.1.20261207"
+            moonc_version: "v1.0.0-rc2+ca74ebe6d"
+            moonrun_version: "0.1.20261207"
+          - name: moonbit-0.10.22-compat
+            install_version: "0.10.22+124d61d05"
+            moon_version: "0.1.20261119"
+            moonc_version: "v0.10.22+124d61d05"
+            moonrun_version: "0.1.20261119"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -27,9 +41,9 @@ jobs:
           set -euo pipefail
           versions="$(moon version --all)"
           printf '%s\n' "$versions"
-          printf '%s\n' "$versions" | grep -Eq '^moon 0\.1\.20261119 '
-          printf '%s\n' "$versions" | grep -Eq '^moonc v0\.10\.22\+124d61d05 '
-          printf '%s\n' "$versions" | grep -Eq '^moonrun 0\.1\.20261119 '
+          printf '%s\n' "$versions" | grep -F -q "moon ${EXPECTED_MOON_VERSION} ("
+          printf '%s\n' "$versions" | grep -F -q "moonc ${EXPECTED_MOONC_VERSION} ("
+          printf '%s\n' "$versions" | grep -F -q "moonrun ${EXPECTED_MOONRUN_VERSION} ("
       - run: moon check --target "${{ matrix.target }}" --deny-warn
       - run: moon build --target "${{ matrix.target }}" --deny-warn
       - run: moon test --target "${{ matrix.target }}" --deny-warn
