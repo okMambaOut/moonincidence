@@ -59,6 +59,27 @@ pub fn Poset::order_polynomial(
     // The preimage of the lower label is an arbitrary ideal.
     return self.visit_ideals(budget, max_ideals, fn(_) { () }).to_int64()
   }
+  let minima = self.minimal().length()
+  if !strict && minima == self.count {
+    return label_power(labels, self.count)
+  }
+  // A unique minimum lies below every other vertex. If all the others
+  // are maximal, they are independent leaves. The dual has the same count.
+  if self.count >= 3 && (minima == 1 || minima == self.count - 1) {
+    let maxima = self.maximal().length()
+    if (minima == 1 && maxima == self.count - 1) ||
+      (maxima == 1 && minima == self.count - 1) {
+      // Condition on the center label. Strict maps omit the zero-choice
+      // term. Largest first: even huge label counts fail quickly on overflow.
+      let terms = if strict { labels - 1 } else { labels }
+      let mut total = 0L
+      for i in 0..<terms {
+        budget.step()
+        total = checked_add(total, label_power(terms - i, self.count - 1))
+      }
+      return total
+    }
+  }
   let ideals : Array[Ideal] = []
   let count = self.visit_ideals(budget, max_ideals, bits => {
     // Stop as soon as even the pairs seen so far cannot fit. Division
@@ -126,4 +147,13 @@ pub fn Poset::order_polynomial(
     previous = next
   }
   previous[full]
+}
+
+///|
+fn label_power(choices : Int32, vertices : Int32) -> Int64 raise OrderError {
+  let mut total = 1L
+  for _ in 0..<vertices {
+    total = checked_mul(total, choices.to_int64())
+  }
+  total
 }
