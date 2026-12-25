@@ -24,10 +24,10 @@ pub(all) suberror OrderError {
 ///|
 /// Immutable finite partial order; indices always retain the caller's labels.
 #derive(Debug, Eq)
-pub struct Poset {
-  priv count : Int32
-  priv relation : Array[Bool]
-  priv linear : Array[Int32]
+struct Poset {
+  count : Int32
+  relation : Array[Bool]
+  linear : Array[Int32]
 }
 
 ///|

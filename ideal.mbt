@@ -1,9 +1,9 @@
 ///|
 /// An immutable downward-closed subset of an indexed order.
 #derive(Debug, Eq)
-pub struct Ideal {
-  priv order : Poset
-  priv included : Array[Bool]
+struct Ideal {
+  order : Poset
+  included : Array[Bool]
 }
 
 ///|

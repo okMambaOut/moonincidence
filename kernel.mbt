@@ -1,9 +1,9 @@
 ///|
 /// An immutable integer coefficient for every interval of one finite order.
 #derive(Debug, Eq)
-pub struct Kernel {
-  priv order : Poset
-  priv coefficients : Array[Int64]
+struct Kernel {
+  order : Poset
+  coefficients : Array[Int64]
 }
 
 ///|

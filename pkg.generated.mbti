@@ -41,9 +41,7 @@ pub(all) struct ChainDecomposition {
 pub fn ChainDecomposition::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
-pub struct Ideal {
-  // private fields
-}
+type Ideal
 pub fn Ideal::add(Self, Int32) -> Self raise OrderError
 pub fn Ideal::addable(Self) -> Array[Int32]
 pub fn Ideal::contains(Self, Int32) -> Bool raise OrderError
@@ -64,9 +62,7 @@ pub fn Ideal::to_repr(Self) -> @debug.Repr
 pub fn Ideal::vertices(Self) -> Array[Int32]
 
 #derive(Eq, @debug.Debug)
-pub struct Kernel {
-  // private fields
-}
+type Kernel
 pub fn Kernel::add(Self, Self) -> Self raise OrderError
 pub fn Kernel::apply_lower(Self, Array[Int64]) -> Array[Int64] raise OrderError
 pub fn Kernel::apply_upper(Self, Array[Int64]) -> Array[Int64] raise OrderError
@@ -97,9 +93,7 @@ pub fn Kernel::zero(Poset) -> Self
 pub fn Kernel::zeta(Poset) -> Self
 
 #derive(Eq, @debug.Debug)
-pub struct Poset {
-  // private fields
-}
+type Poset
 pub fn Poset::antichain(Int32) -> Self raise OrderError
 pub fn Poset::boolean_lattice(Int32) -> Self raise OrderError
 pub fn Poset::bounded(Self) -> Self raise OrderError
