@@ -130,19 +130,29 @@ pub fn Poset::covers(self : Poset) -> Array[(Int32, Int32)] {
 ///|
 /// Number of vertices in a longest chain, including both endpoints.
 pub fn Poset::height(self : Poset) -> Int32 {
-  let heights = Array::make(self.count, 1)
   let mut longest = 0
-  for y in self.linear {
-    for x in 0..<self.count {
-      if x != y && self.rel(x, y) && heights[x] + 1 > heights[y] {
-        heights[y] = heights[x] + 1
-      }
-    }
-    if heights[y] > longest {
-      longest = heights[y]
+  for h in self.chain_depths(false) {
+    if h > longest {
+      longest = h
     }
   }
   longest
+}
+
+///|
+/// Lengths of longest chains ending at (or, in reverse, starting at) x.
+fn Poset::chain_depths(self : Poset, reverse : Bool) -> Array[Int32] {
+  let depths = Array::make(self.count, 1)
+  for step in 0..<self.count {
+    let x = self.linear[if reverse { self.count - step - 1 } else { step }]
+    for y in 0..<self.count {
+      let precedes = if reverse { self.rel(x, y) } else { self.rel(y, x) }
+      if y != x && precedes && depths[y] >= depths[x] {
+        depths[x] = depths[y] + 1
+      }
+    }
+  }
+  depths
 }
 
 ///|

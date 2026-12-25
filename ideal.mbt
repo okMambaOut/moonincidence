@@ -184,3 +184,17 @@ pub fn Ideal::is_subset_of(
   }
   true
 }
+
+///|
+/// Lift from parent.induced(vertices) using its original index mapping.
+/// Reject dependencies missing outside the view rather than adding them.
+pub fn Ideal::lift(
+  self : Ideal,
+  parent : Poset,
+  vertices : Array[Int32],
+) -> Ideal raise OrderError {
+  if parent.induced(vertices) != self.order {
+    raise IncompatibleOrders
+  }
+  Ideal::from_vertices(parent, self.vertices().map(fn(i) { vertices[i] }))
+}

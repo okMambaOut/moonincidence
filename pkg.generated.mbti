@@ -54,6 +54,7 @@ pub fn Ideal::full(Poset) -> Self
 pub fn Ideal::generated(Poset, Array[Int32]) -> Self raise OrderError
 pub fn Ideal::is_subset_of(Self, Self) -> Bool raise OrderError
 pub fn Ideal::join(Self, Self) -> Self raise OrderError
+pub fn Ideal::lift(Self, Poset, Array[Int32]) -> Self raise OrderError
 pub fn Ideal::meet(Self, Self) -> Self raise OrderError
 pub fn Ideal::not_equal(Self, Self) -> Bool
 pub fn Ideal::removable(Self) -> Array[Int32]
@@ -140,6 +141,7 @@ pub fn Poset::product(Self, Self) -> Self raise OrderError
 pub fn Poset::rank_extension(Self, Array[Int32], Int32) -> Int64 raise OrderError
 pub fn Poset::reduced_interval_euler(Self, Int32, Int32) -> Int64 raise OrderError
 pub fn Poset::relabel(Self, Array[Int32]) -> Self raise OrderError
+pub fn Poset::replay_extension(Self, Int64, Self, Array[String], Array[String], Int32) -> Array[Int32] raise OrderError
 pub fn Poset::size(Self) -> Int32
 pub fn Poset::successors(Self, Int32) -> Array[Int32] raise OrderError
 pub fn Poset::to_repr(Self) -> @debug.Repr

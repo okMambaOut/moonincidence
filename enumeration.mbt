@@ -27,46 +27,57 @@ pub fn Poset::enumerate_ideals(
   max_states : Int32,
   max_results : Int32,
 ) -> Array[Ideal] raise OrderError {
-  self.ideals_with_budget(WorkBudget::create(max_states), max_results)
+  let budget = WorkBudget::create(max_states)
+  let out : Array[Ideal] = []
+  let _ = self.visit_ideals(budget, max_results, bits => {
+    out.push({ order: self, included: bits.copy(), })
+  })
+  out
 }
 
 ///|
-fn Poset::ideals_with_budget(
+/// The bit vector is borrowed only for the duration of the callback.
+fn Poset::visit_ideals(
   self : Poset,
   budget : WorkBudget,
   max_results : Int32,
-) -> Array[Ideal] raise OrderError {
+  consume : (Array[Bool]) -> Unit raise OrderError,
+) -> Int32 raise OrderError {
   if max_results <= 0 {
     raise InvalidBudget
   }
   let included = Array::make(self.count, false)
-  let out : Array[Ideal] = []
+  let mut found = 0
   fn visit(depth : Int32) -> Unit raise OrderError {
     budget.step()
-    if depth == self.count {
-      if out.length() >= max_results {
-        raise BudgetExceeded
+    // Skip forced exclusions without allocating a one-child search state.
+    // Every internal state now has two children, hence exactly 2*I-1 visits
+    // for I ideals, independent of tie breaking in the linear extension.
+    for pos in depth..<self.count {
+      let y = self.linear[pos]
+      let mut ready = true
+      for x in 0..<self.count {
+        if x != y && self.rel(x, y) && !included[x] {
+          ready = false
+          break
+        }
       }
-      out.push({ order: self, included: included.copy(), })
-      return
-    }
-    let y = self.linear[depth]
-    visit(depth + 1)
-    let mut ready = true
-    for x in 0..<self.count {
-      if x != y && self.rel(x, y) && !included[x] {
-        ready = false
-        break
+      if ready {
+        visit(pos + 1)
+        included[y] = true
+        visit(pos + 1)
+        included[y] = false
+        return
       }
     }
-    if ready {
-      included[y] = true
-      visit(depth + 1)
-      included[y] = false
+    if found >= max_results {
+      raise BudgetExceeded
     }
+    found += 1
+    consume(included)
   }
   visit(0)
-  out
+  found
 }
 
 ///|
@@ -76,12 +87,13 @@ pub fn Poset::ideal_size_counts(
   max_states : Int32,
   max_results : Int32,
 ) -> Array[Int64] raise OrderError {
-  let ideals = self.enumerate_ideals(max_states, max_results)
+  let budget = WorkBudget::create(max_states)
   let counts = Array::make(self.count + 1, 0L)
-  for ideal in ideals {
+  let _ = self.visit_ideals(budget, max_results, bits => {
+    let ideal : Ideal = { order: self, included: bits, }
     let k = ideal.size()
     counts[k] = checked_add(counts[k], 1L)
-  }
+  })
   counts
 }
 

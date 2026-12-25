@@ -1,5 +1,5 @@
 ///|
-/// Incidence convolution, with x<=z<=y and checked intermediate arithmetic.
+/// Incidence convolution, with x<=z<=y and a wide sum per coefficient.
 /// Multiplication is generally noncommutative.
 pub fn Kernel::convolve(
   self : Kernel,
@@ -11,17 +11,16 @@ pub fn Kernel::convolve(
   for x in 0..<n {
     for y in 0..<n {
       if self.order.rel(x, y) {
-        let mut sum = 0L
+        let sum = Dot::new()
         for z in 0..<n {
           if self.order.rel(x, z) && self.order.rel(z, y) {
-            let term = checked_mul(
+            sum.product(
               self.coefficients[x * n + z],
               other.coefficients[z * n + y],
             )
-            sum = checked_add(sum, term)
           }
         }
-        coefficients[x * n + y] = sum
+        coefficients[x * n + y] = sum.finish(false)
       }
     }
   }

@@ -4,12 +4,15 @@ priv struct ExtensionCounter {
   full : Int32
   memo : Map[Int32, Int64]
   budget : WorkBudget
+  // -1 requests exact counts; otherwise -1 in the memo means greater than limit.
+  limit : Int64
 }
 
 ///|
 fn Poset::extension_counter(
   self : Poset,
   max_states : Int32,
+  limit : Int64,
 ) -> ExtensionCounter raise OrderError {
   let budget = WorkBudget::create(max_states)
   if self.count > 24 {
@@ -23,7 +26,7 @@ fn Poset::extension_counter(
       }
     }
   }
-  { predecessors, full: (1 << self.count) - 1, memo: Map([]), budget, }
+  { predecessors, full: (1 << self.count) - 1, memo: Map([]), budget, limit, }
 }
 
 ///|
@@ -46,13 +49,20 @@ fn ExtensionCounter::count(
   }
   self.budget.step()
   if mask == self.full {
-    self.memo[mask] = 1L
-    return 1L
+    let one = if self.limit == 0L { -1L } else { 1L }
+    self.memo[mask] = one
+    return one
   }
   let mut total = 0L
   for x in 0..<self.predecessors.length() {
     if self.ready(mask, x) {
-      total = checked_add(total, self.count(mask | (1 << x)))
+      let ways = self.count(mask | (1 << x))
+      // Use the same cap throughout one query. No limit+1 at Int64.MAX.
+      if self.limit >= 0L && (ways < 0L || ways > self.limit - total) {
+        total = -1L
+        break
+      }
+      total = checked_add(total, ways)
     }
   }
   self.memo[mask] = total
@@ -66,7 +76,7 @@ pub fn Poset::count_extensions(
   self : Poset,
   max_states : Int32,
 ) -> Int64 raise OrderError {
-  self.extension_counter(max_states).count(0)
+  self.extension_counter(max_states, -1L).count(0)
 }
 
 ///|

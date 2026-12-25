@@ -2,8 +2,11 @@
 fn main raise {
   // Two optional capabilities share one prerequisite and unlock a final feature.
   let p = @incidence.Poset::from_relations(4, [(0, 1), (0, 2), (1, 3), (2, 3)])
-  let left = @incidence.Ideal::generated(p, [1])
-  let right = @incidence.Ideal::generated(p, [2])
+  // Each view calls its optional feature 1. Restore parent indices first.
+  let a = [0, 1, 3]
+  let b = [0, 2, 3]
+  let left = @incidence.Ideal::generated(p.induced(a), [1]).lift(p, a)
+  let right = @incidence.Ideal::generated(p.induced(b), [1]).lift(p, b)
   let merged = left.join(right)
   let shared = left.meet(right)
   let valid = p.enumerate_ideals(100, 100)

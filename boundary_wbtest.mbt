@@ -89,7 +89,7 @@ test "defensive ideal snapshots and failed transitions preserve prior values" {
 }
 
 ///|
-test "intermediate overflow is rejected even when later terms could cancel" {
+test "overflow in one required output fails even if the last output fits" {
   let k = Kernel::zeta(Poset::chain(3))
   let failed = try {
     let _ = k.apply_lower([I64_MAX, 1L, -1L])

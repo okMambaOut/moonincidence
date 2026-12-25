@@ -98,14 +98,35 @@ pub fn Poset::reduced_interval_euler(
   if a == b || !self.rel(a, b) {
     raise InvalidSubset
   }
-  let counts = self.interval_chain_counts(a, b)
-  let mut result = 0L
-  for k in 1..<counts.length() {
-    result = if (k & 1) == 1 {
-      checked_sub(result, counts[k])
-    } else {
-      checked_add(result, counts[k])
+  // Compute only this interval's Mobius recurrence, not every chain count.
+  // Each chain is a subset of at most 254 inner vertices. Ten radix-2^26
+  // digits (signed top digit) therefore cover even intermediate coefficients.
+  let mu = Array::makei(self.count, fn(_) { Array::make(10, 0L) })
+  mu[a][0] = 1L
+  for y in self.linear {
+    if y == a || !self.rel(a, y) || !self.rel(y, b) {
+      continue
     }
+    let row = mu[y]
+    for x in 0..<self.count {
+      if x != y && self.rel(a, x) && self.rel(x, y) {
+        for k in 0..<10 {
+          row[k] -= mu[x][k]
+        }
+      }
+    }
+    // Each column sums at most 256 digits before normalization.
+    for k in 0..<9 {
+      row[k + 1] += row[k] >> 26
+      row[k] = row[k] & (RADIX - 1L)
+    }
+    if y == b {
+      break
+    }
+  }
+  let mut result = mu[b][9]
+  for k in 0..<9 {
+    result = checked_add(checked_mul(result, RADIX), mu[b][8 - k])
   }
   result
 }

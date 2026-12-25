@@ -1,8 +1,7 @@
 ///|
 /// Number of order-preserving maps into a chain of `labels` labels.
 /// strict=true requires x<y => f(x)<f(y); otherwise f(x)<=f(y).
-/// Counts weak multichains of ideals; strict maps allow only antichain layers.
-/// max_states charges ideal-search nodes, transition pairs and DP transitions.
+/// Both bounds must be positive, even when no ideal search is needed.
 pub fn Poset::order_polynomial(
   self : Poset,
   labels : Int32,
@@ -14,9 +13,64 @@ pub fn Poset::order_polynomial(
     raise InvalidSubset
   }
   let budget = WorkBudget::create(max_states)
-  let ideals = self.ideals_with_budget(budget, max_ideals)
-  let count = ideals.length()
+  if max_ideals <= 0 {
+    raise InvalidBudget
+  }
+  if self.count == 0 {
+    return 1L
+  }
+  if labels == 0 {
+    return 0L
+  }
+  // A strict label belongs to [earliest[x], labels - tails[x] + 1].
+  // If every comparison already separates these intervals, all choices
+  // are independent. This includes two labels and rigid multilayer orders.
+  let tails = if strict {
+    self.chain_depths(true)
+  } else {
+    Array::make(self.count, 1)
+  }
+  if strict {
+    let earliest = self.chain_depths(false)
+    let mut independent = true
+    for x in 0..<self.count {
+      let latest = labels - (tails[x] - 1)
+      if latest < earliest[x] {
+        return 0L
+      }
+      for y in 0..<self.count {
+        if x != y && self.rel(x, y) && latest >= earliest[y] {
+          independent = false
+          break
+        }
+      }
+    }
+    if independent {
+      let mut total = 1L
+      for x in 0..<self.count {
+        let choices = labels - (tails[x] - 1) - (earliest[x] - 1)
+        total = checked_mul(total, choices.to_int64())
+      }
+      return total
+    }
+  } else if labels == 1 {
+    return 1L
+  } else if labels == 2 {
+    // The preimage of the lower label is an arbitrary ideal.
+    return self.visit_ideals(budget, max_ideals, fn(_) { () }).to_int64()
+  }
+  let ideals : Array[Ideal] = []
+  let count = self.visit_ideals(budget, max_ideals, bits => {
+    // Stop as soon as even the pairs seen so far cannot fit. Division
+    // avoids overflowing Int32 while checking the quadratic lower bound.
+    let n = ideals.length() + 1
+    if n > budget.remaining / n {
+      raise BudgetExceeded
+    }
+    ideals.push({ order: self, included: bits.copy(), })
+  })
   let predecessors : Array[Array[Int32]] = Array::makei(count, fn(_) { [] })
+  let need = Array::make(count, 0)
   let mut empty = -1
   let mut full = -1
   for i in 0..<count {
@@ -26,39 +80,44 @@ pub fn Poset::order_polynomial(
     if ideals[i].size() == self.count {
       full = i
     }
+    let target = ideals[i].included
+    for x in 0..<self.count {
+      if !target[x] && tails[x] > need[i] {
+        need[i] = tails[x]
+      }
+    }
+    // A strict step may add only maximal elements of its target ideal.
+    let required = target.copy()
+    if strict {
+      for x in ideals[i].removable() {
+        required[x] = false
+      }
+    }
     for j in 0..<count {
       budget.step()
-      if ideals[j].is_subset_of(ideals[i]) {
-        let mut allowed = true
-        if strict {
-          for x in 0..<self.count {
-            if ideals[i].included[x] && !ideals[j].included[x] {
-              for y in 0..<self.count {
-                if y != x &&
-                  ideals[i].included[y] &&
-                  !ideals[j].included[y] &&
-                  self.rel(x, y) {
-                  allowed = false
-                  break
-                }
-              }
-            }
-            if !allowed {
-              break
-            }
-          }
+      let source = ideals[j].included
+      let mut allowed = true
+      for x in 0..<self.count {
+        if (source[x] && !target[x]) || (strict && required[x] && !source[x]) {
+          allowed = false
+          break
         }
-        if allowed {
-          predecessors[i].push(j)
-        }
+      }
+      if allowed {
+        predecessors[i].push(j)
       }
     }
   }
   let mut previous = Array::make(count, 0L)
   previous[empty] = 1L
-  for _ in 0..<labels {
+  for step in 0..<labels {
     let next = Array::make(count, 0L)
     for i in 0..<count {
+      // Every counted prefix can be completed; impossible prefixes can
+      // otherwise overflow even when the final answer is just one.
+      if need[i] > labels - step - 1 {
+        continue
+      }
       for j in predecessors[i] {
         budget.step()
         next[i] = checked_add(next[i], previous[j])

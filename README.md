@@ -1,13 +1,15 @@
 # MoonIncidence
 
-任意有限偏序上的整数关联代数、Möbius 反演和有预算的精确组合计算。模块为 `okMambaOut/moonincidence@0.1.3`，采用 MIT 许可证。
+任意有限偏序上的整数关联代数、Möbius 反演和有预算的精确组合计算。采用 MIT 许可证。
+
+**版本说明**：`0.1.4` 修复了中间值溢出和预算误判，新增 `Poset::replay_extension` 与 `Ideal::lift`。详见[更新日志](CHANGELOG.md)。
 
 当层级存在共享祖先时，按树递归相加容易重复计数；当依赖关系只有部分先后约束时，单个拓扑序也不能回答“有多少合法历史”“第 k 个历史是什么”。本库把这些问题表示为明确的偏序、区间系数和下闭集，提供可组合的公共 API。
 
 ## 使用者与完整流程
 
 - 数据分析系统：输入带共享祖先的层级与局部数值，通过 ζ 聚合得到各节点累计值，再用 Möbius 反演恢复局部贡献。示例校验了菱形关系中的共享祖先只计一次。
-- 依赖审计和模型探索工具：输入事件的先后约束，精确计数所有合法历史，通过零起点排名选择、保存和恢复指定历史。结果是完整排列，拒绝重复或违反依赖的历史。
+- 依赖审计和模型探索工具：按事件依赖精确计数，选择零起点排名对应的完整历史。跨版本回放时同时保存依赖闭包与有序任务 ID，避免把旧排名解释为另一条历史。
 - 配置及特性组合工具：输入功能依赖和期望功能，求闭包生成合法配置，合并或求交两个配置，并给出可添加／可删除的边界。枚举接口返回所有闭合配置，超出预算则报错。
 
 ## 安装与环境
@@ -17,7 +19,7 @@
 在已有 MoonBit 模块中执行：
 
 ```sh
-moon add okMambaOut/moonincidence@0.1.3
+moon add okMambaOut/moonincidence@0.1.4
 ```
 
 在消费包的 `moon.pkg` 中声明：
@@ -60,19 +62,24 @@ fn main raise {
 
 约定 `x <= y` 表示 x 是 y 的前置元素。`from_relations(n, edges)` 输入严格约束 `(x,y)`，计算自反传递闭包；冗余边允许，环及自环拒绝。编号始终为 `0..n-1`，不要求数字顺序符合拓扑顺序。`from_matrix` 输入已经闭合的完整关系矩阵，不自动修复非法矩阵。`induced(vertices)` 的新编号 i 表示原来的 `vertices[i]`；`relabel` 需要完整排列。
 
-卷积定义为 `(f*g)(x,z) = sum_{x<=y<=z} f(x,y)*g(y,z)`，通常不交换。`apply_lower(v)[y] = sum_{x<=y} f(x,y)*v[x]`，`apply_upper(v)[x] = sum_{x<=y} f(x,y)*v[y]`。`solve_lower/upper` 直接三角求解；`solve_right(b)` 求 `self*x=b`，`solve_left(b)` 求 `x*self=b`。单位对角元必须为 `+1` 或 `-1`；不提供有理数求逆。
+卷积定义为 `(f*g)(x,z) = sum_{x<=y<=z} f(x,y)*g(y,z)`，通常不交换。`apply_lower(v)[y] = sum_{x<=y} f(x,y)*v[x]`，`apply_upper(v)[x] = sum_{x<=y} f(x,y)*v[y]`。`solve_right(b)` 求 `self*x=b`，`solve_left(b)` 求 `x*self=b`。两者和 `solve_lower/upper` 都直接三角求解，不需要完整逆核可表示。求逆和求解要求对角元为 `+1` 或 `-1`。若只需从汇总值恢复原向量，优先用 `Kernel::zeta(p).solve_lower(totals)`。
 
 `Kernel::from_entries` 拒绝重复或不可比的系数项；`coefficient` 对合法但不可比的顶点对返回零。`restrict` 可接受任意子集，但只有序凸子集能保证限制保持卷积。`dual` 会反转卷积因子的顺序。
 
 `chain_counts()[k]` 为包含 k 个顶点的严格链数（含一条空链）；区间约化 Euler 数与 Möbius 值相符。`order_polynomial(labels, strict, ...)` 计算到 `labels` 个有序标签的弱／严格保序映射数。空偏序在零标签时有一个空映射；非空偏序没有。
 
+### 保存排名与合并局部视图
+
+- `rank_extension` 和 `unrank_extension` 按原顶点编号的字典序互逆。持久化时将排名与 `p.matrix()`、按编号排列的稳定业务 ID 快照一起保存。用 `Poset::from_matrix` 恢复旧闭包，再调用 `current.replay_extension(rank, old_order, saved_ids, current_ids, budget)`。两版闭包和 ID 顺序必须相同；冗余边不影响闭包。ID 不能为空或重复，保存时应复制数组，不要与当前 ID 共用可变对象。
+- `join/meet` 按相同编号运算，不会推断业务身份。对 `p.induced(vertices)` 保留原始 `vertices` 映射，先用 `view_ideal.lift(p, vertices)` 回到同一父图，再交并。两个同构子图可能各自把不同功能叫作 1，映射必须由调用方正确保存。若投影漏掉父图依赖，`lift` 返回 `NotIdeal`；确实允许补齐时，先将局部顶点映射回父编号，再显式调用 `Ideal::generated`。
+
 ## 错误、资源限制与复杂度
 
 - 通用偏序最多 256 个顶点。稠密关系和系数使用 O(n²) 存储；闭包、矩阵校验、卷积、求逆及匹配分解的主要路径为 O(n³)。不适合大型稀疏图服务。
-- 所有系数均为有符号 `Int64`。加、减、乘及中间结果都检查溢出，返回 `ArithmeticOverflow`，不会环绕；即使后续可能抵消，中间溢出仍报错。
-- 精确历史计数与排名采用下闭集掩码动态规划，最多 24 个顶点，最坏指数复杂度；`max_states` 限制访问的不同掩码，包含终态。
-- 完整枚举采用回溯，`max_states` 限搜索节点，`max_results` 限完整结果数量；超过任一预算返回 `BudgetExceeded`，**不返回截断结果**。正预算不代表必定成功，调用方应处理异常。
-- 序多项式通过下闭集多重链计算，共享预算覆盖下闭集搜索、转移对和动态规划转移；`max_ideals` 另限下闭集数。若有 I 个下闭集，预处理最坏 O(I²n²)，DP 为 O(labels·I²)。工作预算不是精确 CPU／内存配额。
+- 系数与计数使用有符号 `Int64`。卷积、向量变换、三角代入对每个输出先用固定宽度精确累加，允许正负大项抵消。需要返回的任何一项超界均报 `ArithmeticOverflow`，不会环绕。显式求逆要求整个逆核可表示；核幂的每次中间卷积也必须可表示。单个区间的约化 Euler 数不依赖整张链长直方图。
+- 历史计数与排名最多 24 个顶点，最坏指数复杂度；`max_states` 限制访问的不同掩码，包含终态。`count_extensions` 要求总数可表示；`rank_extension` 只累计排在目标之前的分支，`unrank_extension` 只需区分分支大小是否超过所查排名。即使总数超界，预算充足时仍可查询可表示的排名。
+- 完整枚举采用回溯，`max_states` 限搜索节点，`max_results` 限完整结果数量；超过任一预算返回 `BudgetExceeded`，**不返回截断结果**。下闭集枚举跳过没有选择的排除步骤，若共有 I 个结果，完整搜索恰好访问 `2I−1` 个节点，不受重编号影响。这个公式不适用于历史枚举。
+- 序多项式的两个预算都必须为正。空偏序、零标签、弱单标签和严格标签范围互不冲突时不建转移表；弱双标签直接统计下闭集。其余情形按下闭集多重链计算，剪去无法完成的前缀。`max_states` 计下闭集搜索、转移对与实际 DP 转移，`max_ideals` 限搜索得到的下闭集数。一般预处理最坏 O(I·n² + I²·n)，DP 为 O(labels·I²)。预算不是 CPU 或内存配额。
 - `InvalidVertex`、`Cycle`、`InvalidMatrix`、`DuplicateVertex`、`NotIdeal`、`NotExtension`、`NonUnitDiagonal`、`DimensionMismatch` 等异常区分错误来源。`is_extension` 对长度不完整的合法子集返回 false，但越界／重复顶点仍抛出异常。
 
 不实现依赖工期调度、增量重跑、形式概念发现、证据融合、任意精度整数、任意系数环、符号多项式、随机均匀采样或定理证明。布尔格与整除序是一般模型的构造器，不能替代这些领域的专用库。
@@ -99,9 +106,9 @@ moon build --deny-warn
 moon test --deny-warn
 ```
 
-为上述 check/build/test/run 增加 `--target wasm-gc`、`--target wasm`、`--target js` 或 `--target native` 可复现各后端验证。[CI](.github/workflows/ci.yml) 在四个后端执行严格检查、构建、测试和三个例子，另检查格式和生成接口漂移。
+为上述 check/build/test/run 增加 `--target wasm-gc`、`--target wasm`、`--target js` 或 `--target native` 可复现各后端验证。[CI](https://github.com/okMambaOut/moonincidence/actions/workflows/ci.yml) 在四个后端执行严格检查、构建、测试和三个例子，另检查格式和生成接口漂移。
 
-测试共 42 项，含 152 个小型偏序输入（0 到 4 个顶点的每组正向边子集及其反向编号，部分输入产生相同偏序）。独立排列过滤、位子集和直接标签赋值与生产算法交叉核对，验证计数、排名、下闭集、分解证书、严格／弱序多项式和双侧逆。测试不是覆盖率百分比，也不是性能基准。Windows 本机已执行 wasm-gc／wasm／js；native 本机仅静态检查，实际构建／执行由 Linux CI 验证。
+当前源码含 56 项测试，其中原有穷举覆盖 152 个小型偏序输入（0 到 4 个顶点的每组正向边子集及其反向编号，部分输入产生相同偏序）。独立排列过滤、位子集和直接标签赋值与生产算法交叉核对。新增回归覆盖极值抵消、真实溢出、预算边界、依赖变更和子图映射。测试数量不是覆盖率或性能指标。
 
 ## 设计、许可与来源
 
