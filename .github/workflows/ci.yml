@@ -16,11 +16,11 @@ jobs:
       matrix:
         target: [wasm-gc, wasm, js, native]
         toolchain:
-          - name: moonbit-1.0-rc2
-            install_version: "1.0.0-rc2+ca74ebe6d"
-            moon_version: "0.1.20261207"
-            moonc_version: "v1.0.0-rc2+ca74ebe6d"
-            moonrun_version: "0.1.20261207"
+          - name: moonbit-1.0-rc3
+            install_version: "1.0.0-rc3+59b6157b9"
+            moon_version: "0.1.20261218"
+            moonc_version: "v1.0.0-rc3+59b6157b9"
+            moonrun_version: "0.1.20261218"
           - name: moonbit-0.10.22-compat
             install_version: "0.10.22+124d61d05"
             moon_version: "0.1.20261119"
@@ -54,9 +54,10 @@ jobs:
           moon run examples/hierarchy --target "${{ matrix.target }}" --deny-warn
           moon run examples/histories --target "${{ matrix.target }}" --deny-warn
           moon run examples/configurations --target "${{ matrix.target }}" --deny-warn
-      - if: matrix.target == 'wasm-gc'
+      - if: matrix.target == 'wasm-gc' && matrix.toolchain.name == 'moonbit-1.0-rc3'
         name: Check formatting and public interfaces
         run: |
+          grep -Fx "version = \"${MOONBIT_INSTALL_VERSION}\"" "$HOME/.moon/lib/core/moon.mod"
           moon info
           moon fmt --check
           git diff --exit-code

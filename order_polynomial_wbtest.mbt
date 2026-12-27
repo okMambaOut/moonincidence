@@ -115,3 +115,47 @@ test "a disconnected vertex or a comparable pair of leaves prevents the star sho
     assert_true(limited)
   }
 }
+
+///|
+test "shared prerequisites count by the lower maximum, without 65539 ideals" {
+  let p = Poset::antichain(2).ordinal_sum(Poset::antichain(16))
+  for order in [p, p.dual()] {
+    // Weak: 3^16 + 3 * 2^16 + 5. Strict: 2^16 + 3.
+    assert_eq(order.order_polynomial(3, false, 3, 1), 43243334L)
+    assert_eq(order.order_polynomial(3, true, 2, 1), 65539L)
+    for strict in [false, true] {
+      let short = try {
+        let _ = order.order_polynomial(3, strict, if strict { 1 } else { 2 }, 1)
+        false
+      } catch {
+        BudgetExceeded => true
+        _ => false
+      }
+      assert_true(short)
+    }
+  }
+}
+
+///|
+test "incomplete layers and hidden middle vertices must use general counting" {
+  let missing = Poset::from_relations(4, [(0, 2), (0, 3), (1, 3)])
+  assert_eq(missing.order_polynomial(3, false, 2000, 16), 31L)
+  assert_eq(missing.order_polynomial(3, true, 2000, 16), 8L)
+  let middle = Poset::chain(3).disjoint_sum(Poset::antichain(1))
+  assert_eq(middle.order_polynomial(3, false, 2000, 16), 30L)
+  assert_eq(middle.order_polynomial(3, true, 2000, 16), 3L)
+}
+
+///|
+test "complete layers report overflow when a single weighted term exceeds Int64" {
+  // The first term fits (3^39); the second term is (2^25 - 1) * 2^39.
+  let p = Poset::antichain(25).ordinal_sum(Poset::antichain(39))
+  let overflow = try {
+    let _ = p.order_polynomial(3, false, 2, 1)
+    false
+  } catch {
+    ArithmeticOverflow => true
+    _ => false
+  }
+  assert_true(overflow)
+}

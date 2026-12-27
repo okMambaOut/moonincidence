@@ -59,23 +59,29 @@ pub fn Poset::order_polynomial(
     // The preimage of the lower label is an arbitrary ideal.
     return self.visit_ideals(budget, max_ideals, fn(_) { () }).to_int64()
   }
-  let minima = self.minimal().length()
-  if !strict && minima == self.count {
+  let lower = self.minimal()
+  if !strict && lower.length() == self.count {
     return label_power(labels, self.count)
   }
-  // A unique minimum lies below every other vertex. If all the others
-  // are maximal, they are independent leaves. The dual has the same count.
-  if self.count >= 3 && (minima == 1 || minima == self.count - 1) {
-    let maxima = self.maximal().length()
-    if (minima == 1 && maxima == self.count - 1) ||
-      (maxima == 1 && minima == self.count - 1) {
-      // Condition on the center label. Strict maps omit the zero-choice
-      // term. Largest first: even huge label counts fail quickly on overflow.
+  // Leave the two-point chain on the ordinary ideal-budget path.
+  if self.count >= 3 {
+    let upper = self.maximal()
+    if self.complete_layers(lower, upper) {
+      // Reversing the order and all labels preserves the count. Put the
+      // smaller layer first so stars still start with the largest power.
+      let a = lower.length().min(upper.length())
+      let b = self.count - a
       let terms = if strict { labels - 1 } else { labels }
       let mut total = 0L
+      let mut previous = 0L
       for i in 0..<terms {
         budget.step()
-        total = checked_add(total, label_power(terms - i, self.count - 1))
+        // The lower layer has maximum label i+1. Each upper vertex
+        // independently chooses a label at or above it (above if strict).
+        let current = label_power(i + 1, a)
+        let ways = checked_mul(current - previous, label_power(terms - i, b))
+        total = checked_add(total, ways)
+        previous = current
       }
       return total
     }
@@ -147,6 +153,26 @@ pub fn Poset::order_polynomial(
     previous = next
   }
   previous[full]
+}
+
+///|
+fn Poset::complete_layers(
+  self : Poset,
+  lower : Array[Int32],
+  upper : Array[Int32],
+) -> Bool {
+  if lower.length() + upper.length() != self.count {
+    return false
+  }
+  // The size test alone can hide an isolated point and a middle vertex.
+  for x in lower {
+    for y in upper {
+      if x == y || !self.rel(x, y) {
+        return false
+      }
+    }
+  }
+  true
 }
 
 ///|
